@@ -3,6 +3,7 @@
 #pragma GCC target("sse,sse2,sse3,ssse3,sse4,popcnt,abm,mmx,avx,avx2,fma")
 #pragma GCC optimize("unroll-loops")
 #include<bits/stdc++.h>
+#include <shared_mutex>
 using namespace std;
 
 #define fastio() ios_base::sync_with_stdio(false);cin.tie(NULL);cout.tie(NULL)
@@ -66,6 +67,9 @@ Explanation:
 
 Note:
 Ensure the solution efficiently handles multiple calls to play_song and print_analytics.
+
+Use below when print_analytics() is called frequently
+ordered_map<freq, ordered_set<song_name>>
 */
 
 class SongAnalytics
@@ -121,6 +125,83 @@ private:
     size_t lastId; // songId counter
     unordered_map<int, string> songMap; // songId -> songName
     unordered_map<int, unordered_set<int>> songUsers; // songId -> unique_users
+};
+
+
+
+/*
+Making the class thread safe :
+
+Best tool: std::shared_mutex (C++17)
+
+std::unique_lock → writers
+std::shared_lock → readers
+
+Allows multiple readers concurrently
+Writers block readers and writers
+This is much better than a single std::mutex.
+---
+All shared state is protected by a shared mutex.
+Writers (add_song, play_song) take exclusive locks.
+Analytics uses a shared lock and releases it early before sorting to minimize contention.
+*/
+
+class SongAnalytics
+{
+public:
+    SongAnalytics() : lastId(0) {}
+
+    int add_song(string name)
+    {
+        std::unique_lock lock(mtx);   // exclusive
+        int id = ++lastId;
+        songMap[id] = std::move(name);
+        songUsers[id];               // ensure entry exists
+        return id;
+    }
+
+    void play_song(int song_id, int user_id)
+    {
+        std::unique_lock lock(mtx);   // exclusive
+
+        if (!songMap.contains(song_id))
+        {
+            std::cout << "Error: Song ID " << song_id << " does not exist.\n";
+            return;
+        }
+
+        songUsers[song_id].insert(user_id);
+    }
+
+    void print_analytics()
+    {
+        std::shared_lock lock(mtx);   // shared read lock
+
+        vector<pair<int, string>> songFreq;
+        // iterate over songMap to include zero-listener songs
+        for (const auto& [songId, name] : songMap)
+        {
+            int cnt = songUsers[songId].size();
+            songFreq.emplace_back(cnt, name);
+        }
+
+        lock.unlock(); // release early before sorting
+
+        std::ranges::sort(songFreq, [](auto& a, auto& b) {
+            if (a.first != b.first)
+                return a.first > b.first;
+            return a.second < b.second;
+        });
+
+        for (const auto& [freq, song] : songFreq)
+            std::cout << song << " (" << freq << " unique listeners)\n";
+    }
+
+private:
+    size_t lastId;
+    unordered_map<int, string> songMap;
+    unordered_map<int, unordered_set<int>> songUsers;
+    mutable std::shared_mutex mtx;
 };
 
 
