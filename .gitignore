@@ -1,5 +1,4 @@
 *.exe
-.vscode/
 .vs/
 CppProperties.json
 bin/
