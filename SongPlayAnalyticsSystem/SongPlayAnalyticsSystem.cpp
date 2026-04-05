@@ -146,10 +146,10 @@ Writers (add_song, play_song) take exclusive locks.
 Analytics uses a shared lock and releases it early before sorting to minimize contention.
 */
 
-class SongAnalytics
+class SongAnalyticsThreadSafe
 {
 public:
-    SongAnalytics() : lastId(0) {}
+    SongAnalyticsThreadSafe() : lastId(0) {}
 
     int add_song(string name)
     {
